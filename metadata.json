@@ -1,0 +1,6 @@
+{
+  "name": "Pure Drop",
+  "description": "Pure water delivery, live QR gallon tracking, and instant online GCash checkout.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pure Drop – Water Delivery & Tracking</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<style>
+:root{--bg:#f2f9ff;--card:#ffffffcc;--ink:#0b2540;--mut:#5b7690;--p:#0aa5e8;--p2:#0066cc;--ok:#12b886;--bd:#d3e6f5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#06182b;--card:#0e2b46cc;--ink:#e6f4ff;--mut:#8fb0cc;--bd:#1c4166;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#06182b;--card:#0e2b46cc;--ink:#e6f4ff;--mut:#8fb0cc;--bd:#1c4166;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;background-image:radial-gradient(circle at 15% 0,#0aa5e833,transparent 40%),radial-gradient(circle at 90% 20%,#12b88622,transparent 35%)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--card);backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px;cursor:pointer}.logo i{width:26px;height:26px;background:linear-gradient(135deg,var(--p),var(--p2));border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:inline-block}
+nav{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-weight:600}
+button.g{background:transparent;color:var(--ink);border:1px solid var(--bd)}button.s{padding:6px 12px;font-size:13px}
+main{max-width:1050px;margin:auto;padding:20px}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:center;padding:30px 0}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:0 0 14px}h1 span{background:linear-gradient(90deg,var(--p),var(--ok));-webkit-background-clip:text;background-clip:text;color:transparent}
+p.l{color:var(--mut);font-size:18px}.card{background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--bd);border-radius:20px;padding:20px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.gal{position:relative;margin:auto;width:210px;height:300px;animation:fl 4s ease-in-out infinite}
+.gal .lid{width:90px;height:50px;margin:0 auto;background:#fff;border-radius:12px 12px 4px 4px;padding:5px;display:flex;justify-content:center;border:2px solid var(--p2)}
+.gal .lid svg{width:100%;height:100%}.gal .body{height:250px;border-radius:30px 30px 40px 40px;background:linear-gradient(#bfe9ff,#38b6f5);position:relative;overflow:hidden;border:3px solid #ffffffaa;box-shadow:0 20px 50px #0aa5e855;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;color:#fff}
+.gal .body:before,.gal .body:after{content:"";position:absolute;width:300px;height:300px;left:-45px;top:60px;border-radius:42%;background:#ffffff44;animation:sp 7s linear infinite}.gal .body:after{top:75px;animation-duration:11s;background:#ffffff33}
+.gal .body b{position:relative;z-index:1}
+@keyframes sp{to{transform:rotate(360deg)}}@keyframes fl{50%{transform:translateY(-12px)}}
+input,select{width:100%;font:inherit;padding:11px 13px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);margin:5px 0 10px}
+label{font-size:13px;color:var(--mut);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;background:#0aa5e822;color:var(--p);font-size:12px;font-weight:700}
+.trk{margin:18px 8px 28px}.bar{height:8px;background:var(--bd);border-radius:9px;position:relative}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--p),var(--ok));border-radius:9px;transition:width .8s}
+.bar b{position:absolute;top:-14px;transform:translateX(-50%);font-size:24px;transition:left .8s}
+.steps{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:var(--mut);text-align:center}.steps span{flex:1}.steps .on{color:var(--p);font-weight:700}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.modal.o{display:flex}
+.modal .card{background:var(--bg);width:100%;max-width:420px;max-height:90vh;overflow:auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+video{width:100%;border-radius:16px;background:#000;max-height:340px;object-fit:cover}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}.qrs div{background:#fff;color:#000;border-radius:12px;padding:8px;text-align:center;font-size:12px;font-weight:700}.qrs svg{width:100%;height:auto}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
+.msg{padding:12px;border-radius:12px;background:#0aa5e81a;margin:10px 0}.err{background:#e0313122}
+.stat{font-size:30px;font-weight:800;color:var(--p)}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+@media print{header,.noprint{display:none}}
+</style></head><body>
+<header><div class="logo" onclick="go('home')"><i></i>Pure Drop</div><nav id="nav"></nav></header>
+<main id="app"></main>
+<div class="modal" id="auth"><div class="card"><div class="tabs"><button id="t1" onclick="tab(1)">Sign in</button><button id="t2" class="g" onclick="tab(2)">Sign up</button></div><div id="authbody"></div><div class="msg err" id="aerr" style="display:none"></div><button class="g s" onclick="$('#auth').classList.remove('o')" style="margin-top:8px;width:100%">Close</button></div></div>
+<script>
+const S=['Placed','Preparing','Out for delivery','Delivered'],$=s=>document.querySelector(s),PRICE=35;
+let db,me=null,view='home',gal=null,stream,raf,pend=null,mem=null;
+function seed(){const t=Date.now();return{users:[{u:'admin',p:'admin123',n:'Admin Dela Cruz',r:'admin'},{u:'staff',p:'staff123',n:'Staff Rider Juan',r:'staff'},{u:'customer',p:'cust123',n:'Maria Santos',r:'customer',ph:'0917 123 4567',a:'Lanang, Davao City'}],
+gallons:[1001,1002,1003,1004,1005,1006].map(n=>({c:'PD-'+n,o:n==1001?'customer':null})),orders:[{id:'PD-A1001',u:'customer',q:2,a:'Lanang, Davao City',s:2,t}],seq:1002}}
+try{db=JSON.parse(localStorage.getItem('pd_db'))}catch(e){}if(!db)db=seed();
+const save=()=>{try{localStorage.setItem('pd_db',JSON.stringify(db))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const qr=t=>{const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag(4,0)};
+const trk=s=>`<div class="trk"><div class="bar"><i style="width:${s/3*100}%"></i><b style="left:${s/3*100}%">🚚</b></div><div class="steps">${S.map((n,i)=>`<span class="${i<=s?'on':''}">${n}</span>`).join('')}</div></div>`;
+const oc=(o,st)=>`<div class="card"><div class="row" style="align-items:center"><div><b>${o.id}</b> <span class="tag">${S[o.s]}</span><br><small style="color:var(--mut)">${o.q} gallon(s) · ₱${o.q*PRICE} · ${esc(o.a)}<br>${new Date(o.t).toLocaleString()}${st?` · ${esc(o.u)}`:''}</small></div>${st&&o.s<3?`<button class="s" style="flex:0" onclick="adv('${o.id}')">Mark: ${S[o.s+1]} →</button>`:''}</div>${trk(o.s)}</div>`;
+function go(v){view=v;if(v!='scan')stopScan();render();scrollTo(0,0)}
+function render(){
+ const nav=$('#nav');nav.innerHTML=`<button class="g s" onclick="go('home')">Home</button><button class="g s" onclick="go('scan')">📷 Scan QR</button>`+(me?`<button class="g s" onclick="go('dash')">${me.r=='customer'?'My Orders':me.r=='staff'?'Staff Panel':'Admin Panel'}</button><button class="s" onclick="logout()">Log out (${esc(me.u)})</button>`:`<button class="s" onclick="openAuth(1)">Sign in</button>`);
+ const a=$('#app');
+ if(view=='home')a.innerHTML=`<section class="hero"><div><span class="tag">💧 Fresh · Purified · Tracked</span><h1>Pure water, <span>tracked to your door.</span></h1><p class="l">Order refill gallons and watch your delivery move live. Scan the QR on your gallon’s lid to join in seconds.</p><div class="row" style="margin-top:16px"><button onclick="go(me?'dash':'scan')">${me?'Order now':'Scan gallon QR'}</button><button class="g" onclick="openAuth(2)">Create account</button></div></div>
+ <div class="gal"><div class="lid">${qr('PD-1002')}</div><div class="body"><b>Pure<br>Drop</b></div></div></section>
+ <div class="card"><b>🔎 Track a gallon order</b><div class="row"><input id="tid" placeholder="Enter order ID, e.g. PD-A1001"><button style="flex:0;white-space:nowrap;margin:5px 0 10px" onclick="pubTrack()">Track</button></div><div id="tres"></div></div>
+ <div class="grid"><div class="card"><h3>📷 Scan to join</h3>New customers scan the lid sticker with the built-in scanner.</div><div class="card"><h3>🚚 Live tracking</h3>Placed → Preparing → Out for delivery → Delivered.</div><div class="card"><h3>👥 Admin & Staff</h3>Dedicated panels to run deliveries and manage gallons.</div></div>
+ <div class="card"><small>Demo logins — admin / admin123 · staff / staff123 · customer / cust123. Demo data is stored only in this browser.</small></div>`;
+ else if(view=='scan')a.innerHTML=`<h2>Scan your gallon’s QR</h2><div class="card"><video id="vid" playsinline muted></video><div class="row" style="margin-top:12px"><button onclick="startScan()">Start camera</button><button class="g" onclick="$('#cam').click()">📸 Take photo</button><button class="g" onclick="$('#file').click()">Upload</button></div><input type="file" id="cam" accept="image/*" capture="environment" hidden onchange="scanFile(this)"><input type="file" id="file" accept="image/*" hidden onchange="scanFile(this)"><label style="margin-top:12px;display:block">…or type the code under the sticker</label><div class="row"><input id="man" placeholder="PD-1002"><button style="flex:0;margin:5px 0 10px" onclick="handle($('#man').value)">Check</button></div><div id="sres"></div></div>`;
+ else if(view=='dash'&&me)dash(a);else{view='home';render()}
+}
+function dash(a){
+ if(me.r=='customer'){const os=db.orders.filter(o=>o.u==me.u).reverse(),gs=db.gallons.filter(g=>g.o==me.u);
+  a.innerHTML=`<h2>Hi ${esc(me.n)} 👋</h2><div class="card"><b>New order</b> <small style="color:var(--mut)">₱${PRICE} per refill</small><div class="row"><div><label>Gallons</label><input id="oq" type="number" min="1" max="20" value="1"></div><div style="flex:2"><label>Delivery address</label><input id="oa" value="${esc(me.a||'')}"></div></div><button onclick="order()">Place order</button></div>
+  <h3>My deliveries</h3>${os.map(o=>oc(o)).join('')||'<div class="card">No orders yet.</div>'}<h3>My gallons</h3><div class="card">${gs.map(g=>`<span class="tag">${g.c}</span> `).join('')||'None linked yet — scan a lid QR.'} <button class="s g" onclick="go('scan')">+ Scan gallon</button></div>`}
+ else if(me.r=='staff')a.innerHTML=`<h2>Staff panel</h2><p class="l">Update delivery progress — customers see it instantly.</p>${db.orders.slice().reverse().map(o=>oc(o,1)).join('')||'<div class="card">No orders.</div>'}`;
+ else{const c=db.users.filter(u=>u.r=='customer').length;
+  a.innerHTML=`<h2>Admin panel</h2><div class="grid"><div class="card"><div class="stat">${db.orders.length}</div>Orders</div><div class="card"><div class="stat">${db.orders.filter(o=>o.s<3).length}</div>In progress</div><div class="card"><div class="stat">${c}</div>Customers</div><div class="card"><div class="stat">₱${db.orders.reduce((s,o)=>s+o.q*PRICE,0)}</div>Sales</div></div>
+  <div class="card"><b>Add staff</b><div class="row"><input id="su" placeholder="username"><input id="sp" placeholder="password"><input id="sn" placeholder="full name"><button style="flex:0;margin:5px 0 10px;white-space:nowrap" onclick="addStaff()">Add</button></div></div>
+  <div class="card"><div class="row" style="align-items:center"><b>Gallon QR stickers</b><span style="flex:0;white-space:nowrap"><button class="s" onclick="genG()">+ Generate 6</button> <button class="s g" onclick="print()">Print</button></span></div><div class="qrs" style="margin-top:12px">${db.gallons.map(g=>`<div>${qr(g.c)}${g.c}<br><small>${g.o?'👤 '+esc(g.o):'unclaimed'}</small></div>`).join('')}</div></div>
+  <div class="card wrap noprint"><b>Users</b><table><tr><th>User</th><th>Name</th><th>Role</th></tr>${db.users.map(u=>`<tr><td>${esc(u.u)}</td><td>${esc(u.n)}</td><td>${u.r}</td></tr>`).join('')}</table></div>
+  <h3>All orders</h3>${db.orders.slice().reverse().map(o=>oc(o,1)).join('')}`}
+}
+function order(){const q=Math.max(1,Math.min(20,+$('#oq').value||1)),ad=$('#oa').value.trim();if(!ad)return alert('Please enter a delivery address.');
+ db.orders.push({id:'PD-A'+(db.seq++),u:me.u,q,a:ad,s:0,t:Date.now()});save();render()}
+function adv(id){const o=db.orders.find(x=>x.id==id);if(o&&o.s<3)o.s++;save();render()}
+function pubTrack(){const o=db.orders.find(x=>x.id.toLowerCase()==$('#tid').value.trim().toLowerCase());$('#tres').innerHTML=o?oc(o):'<div class="msg err">Order not found.</div>'}
+function addStaff(){const u=$('#su').value.trim(),p=$('#sp').value,n=$('#sn').value.trim();if(!u||!p||!n)return alert('Fill all fields.');if(db.users.some(x=>x.u==u))return alert('Username taken.');db.users.push({u,p,n,r:'staff'});save();render()}
+function genG(){let m=Math.max(...db.gallons.map(g=>+g.c.slice(3)));for(let i=1;i<=6;i++)db.gallons.push({c:'PD-'+(m+i),o:null});save();render()}
+/* auth */
+function openAuth(t){$('#auth').classList.add('o');tab(t)}
+function tab(t){$('#t1').className=t==1?'':'g';$('#t2').className=t==2?'':'g';$('#aerr').style.display='none';
+ $('#authbody').innerHTML=t==1?`<label>Username</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password"><button style="width:100%" onclick="login()">Sign in</button><small style="color:var(--mut)">Admin, staff and customers all sign in here.</small>`:
+ `<label>Full name</label><input id="rn"><div class="row"><div><label>Username</label><input id="ru"></div><div><label>Password</label><input id="rp" type="password"></div></div><label>Phone</label><input id="rph"><label>Delivery address</label><input id="ra"><label>Gallon code (from lid QR)</label><input id="rc" value="${pend||''}" placeholder="PD-1002"><button style="width:100%" onclick="signup()">Create account</button>`}
+function err(m){const e=$('#aerr');e.textContent=m;e.style.display='block'}
+function login(){const u=db.users.find(x=>x.u==$('#lu').value.trim()&&x.p==$('#lp').value);if(!u)return err('Wrong username or password.');me=u;$('#auth').classList.remove('o');claimPending();go('dash')}
+function signup(){const n=$('#rn').value.trim(),u=$('#ru').value.trim(),p=$('#rp').value,c=$('#rc').value.trim().toUpperCase();if(!n||!u||p.length<4)return err('Enter name, username and a 4+ character password.');if(db.users.some(x=>x.u==u))return err('Username already taken.');
+ let g=null;if(c){g=db.gallons.find(x=>x.c==c);if(!g)return err('Gallon code not found.');if(g.o)return err('That gallon is already registered.')}
+ me={u,p,n,r:'customer',ph:$('#rph').value,a:$('#ra').value};db.users.push(me);if(g)g.o=u;pend=null;save();$('#auth').classList.remove('o');go('dash')}
+function logout(){me=null;go('home')}
+function claimPending(){if(pend&&me.r=='customer'){const g=db.gallons.find(x=>x.c==pend);if(g&&!g.o){g.o=me.u;save()}}pend=null}
+/* scanner */
+function handle(t){const m=String(t).toUpperCase().match(/PD-\d+/),r=$('#sres');if(!r)return;
+ if(!m)return r.innerHTML='<div class="msg err">That QR isn’t a Pure Drop gallon code.</div>';
+ const g=db.gallons.find(x=>x.c==m[0]);if(!g)return r.innerHTML=`<div class="msg err">${m[0]} was not found.</div>`;
+ if(g.o)r.innerHTML=`<div class="msg">✅ <b>${g.c}</b> is registered${me&&g.o==me.u?' to you':''}.</div>`;
+ else if(me&&me.r=='customer'){r.innerHTML=`<div class="msg">🎉 <b>${g.c}</b> is a new gallon!</div><button onclick="claim('${g.c}')">Link to my account</button>`}
+ else{pend=g.c;r.innerHTML=`<div class="msg">🎉 New gallon <b>${g.c}</b> detected! Create your account to claim it.</div><button onclick="openAuth(2)">Sign up now</button> <button class="g" onclick="openAuth(1)">I have an account</button>`}}
+function claim(c){const g=db.gallons.find(x=>x.c==c);g.o=me.u;save();$('#sres').innerHTML=`<div class="msg">✅ ${c} linked to your account.</div>`}
+async function startScan(){const v=$('#vid'),r=$('#sres');
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;await v.play();
+ const det='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null,c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+ const tick=async()=>{if(v.readyState>=2&&v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);let t=null;
+  try{if(det){const d=await det.detect(c);if(d[0])t=d[0].rawValue}else if(window.jsQR){const d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,c.width,c.height);if(q)t=q.data}}catch(e){}
+  if(t){stopScan();handle(t);return}}raf=requestAnimationFrame(tick)};tick()}
+ catch(e){const d=e&&e.name=='NotAllowedError';r.innerHTML=`<div class="msg err">${d?'Camera permission is blocked. Tap the 🔒 icon next to the address bar, set Camera to <b>Allow</b>, then reload.':'Live camera can’t start inside this view.'}<br>Try <a href="${location.href}" target="_blank" rel="noopener"><b>opening Pure Drop in its own tab</b></a>, or tap <b>📸 Take photo</b> to snap the QR with your phone camera, or type the code.</div>`}}
+function stopScan(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function scanFile(i){const f=i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),q=window.jsQR&&jsQR(d.data,c.width,c.height);q?handle(q.data):$('#sres').innerHTML='<div class="msg err">No QR found in that photo.</div>'};im.src=URL.createObjectURL(f)}
+render();
+</script></body></html>

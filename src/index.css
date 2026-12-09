@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(0, 102, 230, 0.08), transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(14, 165, 233, 0.09), transparent 36%);
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(0, 125, 254, 0.16), transparent 45%),
+      radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.1), transparent 38%);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+@keyframes gallonFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes waterSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-gallon-float {
+  animation: gallonFloat 5s ease-in-out infinite;
+}
+
+.animate-water-wave {
+  animation: waterSpin 9s linear infinite;
+}
+
+.animate-water-wave-slow {
+  animation: waterSpin 13s linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gallon-float,
+  .animate-water-wave,
+  .animate-water-wave-slow {
+    animation: none;
+  }
+}
+
+@media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #071a33 !important;
+  }
+}
