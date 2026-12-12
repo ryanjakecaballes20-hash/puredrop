@@ -5,7 +5,6 @@ import http from 'http';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import type {
   AuditLogEntry,
   Gallon,
@@ -36,7 +35,7 @@ interface AuthenticatedRequest extends Request {
   authUser?: StoredUser;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -236,6 +235,64 @@ if (superAdminCount.cnt === 0) {
       .run('system', 'system', 'super_admin_upgrade', firstAdmin.u, 'Initial station owner elevated to Super Admin', Date.now());
   }
 }
+
+// Optional automatic Super Admin provisioning from server environment variables
+// (prevents public claiming on fresh/shared deployments)
+const envSuperUser = String(process.env.PUREDROP_SUPER_ADMIN_USERNAME || '').trim();
+const envSuperPass = String(process.env.PUREDROP_SUPER_ADMIN_PASSWORD || '');
+const envSuperName = String(process.env.PUREDROP_SUPER_ADMIN_NAME || 'Station Owner').trim();
+const envStaffPin = String(process.env.PUREDROP_STAFF_PIN || '').trim();
+
+const currentOwnerCount = (
+  sqlDb
+    .prepare("SELECT COUNT(*) AS cnt FROM users WHERE r = 'super_admin'")
+    .get() as { cnt: number }
+).cnt;
+
+if (currentOwnerCount === 0 && /^[a-zA-Z0-9._-]{3,32}$/.test(envSuperUser) && envSuperPass.length >= 8) {
+  const envSalt = crypto.randomBytes(16).toString('hex');
+  const envDerived = crypto.scryptSync(envSuperPass, envSalt, 64).toString('hex');
+  const envPassHash = `${envSalt}:${envDerived}`;
+  sqlDb
+    .prepare(
+      'INSERT OR IGNORE INTO users (u, password_hash, n, r, active, created_at) VALUES (?, ?, ?, ?, 1, ?)'
+    )
+    .run(envSuperUser, envPassHash, envSuperName || 'Station Owner', 'super_admin', Date.now());
+
+  let envPinHash: string | null = null;
+  if (envStaffPin.length >= 4) {
+    const pSalt = crypto.randomBytes(16).toString('hex');
+    const pDerived = crypto.scryptSync(envStaffPin, pSalt, 64).toString('hex');
+    envPinHash = `${pSalt}:${pDerived}`;
+  }
+
+  sqlDb
+    .prepare(
+      `UPDATE settings SET
+        admin_claimed = 1,
+        staff_pin_hash = COALESCE(?, staff_pin_hash),
+        require_staff_pin = CASE WHEN ? IS NOT NULL THEN 1 ELSE require_staff_pin END
+      WHERE id = 1`
+    )
+    .run(envPinHash, envPinHash);
+
+  sqlDb
+    .prepare(
+      'INSERT INTO audit_logs (actor, actor_role, action, target, details, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    )
+    .run('system', 'system', 'env_provision_super_admin', envSuperUser, 'Super Admin provisioned from server environment', Date.now());
+} else if (currentOwnerCount > 0) {
+  sqlDb.prepare('UPDATE settings SET admin_claimed = 1 WHERE id = 1').run();
+}
+
+function checkpointDb() {
+  try {
+    sqlDb.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+  } catch {
+    // non-fatal if another writer holds lock briefly
+  }
+}
+checkpointDb();
 
 const productCount = sqlDb.prepare('SELECT COUNT(*) AS cnt FROM products').get() as { cnt: number };
 if (productCount.cnt === 0) {
@@ -464,7 +521,7 @@ function getPublicSettings(): PublicAppSettings {
     requireStaffPin: row.require_staff_pin === 1,
     adminClaimed: row.admin_claimed === 1,
     hasStaffPinConfigured: Boolean(row.staff_pin_hash),
-    hasEnvAdminPasscode: false,
+    hasEnvAdminPasscode: Boolean(String(process.env.PUREDROP_OWNER_SETUP_CODE || '').trim()),
     paymongoEnabled: Boolean(process.env.PAYMONGO_SECRET_KEY),
     paymongoWebhookConfigured: Boolean(process.env.PAYMONGO_WEBHOOK_SECRET),
     gcashMerchantName: row.gcash_merchant_name || '',
@@ -883,11 +940,23 @@ async function startServer() {
   // =========================================================================
 
   app.post('/api/auth/claim-admin', (req, res) => {
-    const row = getSettingsRow();
-    if (row.admin_claimed === 1) {
-      return res.status(409).json({
-        error: 'Administrator account has already been claimed. Sign in via Staff & Admin Portal.',
+    const rateKey = `claim:${req.ip}`;
+    const limit = checkRateLimit(rateKey);
+    if (limit.blocked) {
+      return res.status(429).json({
+        error: `Too many setup attempts. Wait ${limit.retryAfterSec}s before trying again.`,
       });
+    }
+
+    const ownerSetupCode = String(process.env.PUREDROP_OWNER_SETUP_CODE || '').trim();
+    if (ownerSetupCode) {
+      const providedCode = String(req.body?.envPasscode || '').trim();
+      if (!timingSafeStringEqual(providedCode, ownerSetupCode)) {
+        recordFailedAttempt(rateKey);
+        return res.status(401).json({
+          error: 'Invalid Owner Setup Code.',
+        });
+      }
     }
 
     const username = String(req.body?.username || '').trim();
@@ -898,44 +967,73 @@ async function startServer() {
 
     if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) {
       return res.status(400).json({
-        error: 'Admin username must be 3–32 characters (letters, numbers, dot, underscore, hyphen).',
+        error: 'Super Admin username must be 3–32 characters (letters, numbers, dot, underscore, hyphen).',
       });
     }
     if (!name) {
       return res.status(400).json({ error: 'Owner full name is required.' });
     }
     if (password.length < 8) {
-      return res.status(400).json({ error: 'Admin password must be at least 8 characters long.' });
+      return res.status(400).json({ error: 'Super Admin password must be at least 8 characters long.' });
     }
     if (staffPin && staffPin.length < 4) {
       return res.status(400).json({ error: 'Staff Station PIN must be at least 4 characters.' });
     }
-    if (getUserByUsername(username)) {
-      return res.status(409).json({ error: 'That username is already in use.' });
+
+    sqlDb.exec('BEGIN IMMEDIATE;');
+    try {
+      const row = getSettingsRow();
+      const existingOwners = (
+        sqlDb
+          .prepare("SELECT COUNT(*) AS cnt FROM users WHERE r IN ('super_admin', 'admin')")
+          .get() as { cnt: number }
+      ).cnt;
+
+      if (row.admin_claimed === 1 || existingOwners > 0) {
+        sqlDb.exec('ROLLBACK;');
+        return res.status(409).json({
+          error: 'Super Admin account has already been claimed. Sign in instead.',
+        });
+      }
+
+      if (getUserByUsername(username)) {
+        sqlDb.exec('ROLLBACK;');
+        return res.status(409).json({ error: 'That username is already in use.' });
+      }
+
+      const passwordHash = hashSecret(password);
+      sqlDb
+        .prepare(
+          'INSERT INTO users (u, password_hash, n, r, active, created_at) VALUES (?, ?, ?, ?, 1, ?)'
+        )
+        .run(username, passwordHash, name, 'super_admin', Date.now());
+
+      const pinHash = staffPin ? hashSecret(staffPin) : null;
+      const reqPin = staffPin ? 1 : 0;
+      sqlDb
+        .prepare(
+          `UPDATE settings SET
+            admin_claimed = 1,
+            station_name = COALESCE(NULLIF(?, ''), station_name),
+            staff_pin_hash = COALESCE(?, staff_pin_hash),
+            require_staff_pin = ?
+          WHERE id = 1`
+        )
+        .run(stationName, pinHash, reqPin);
+
+      logAudit(username, 'super_admin', 'claim_super_admin', username, 'Station Super Admin account claimed');
+      sqlDb.exec('COMMIT;');
+      checkpointDb();
+    } catch (err) {
+      try {
+        sqlDb.exec('ROLLBACK;');
+      } catch {
+        // already rolled back
+      }
+      throw err;
     }
 
-    const passwordHash = hashSecret(password);
-    sqlDb
-      .prepare(
-        'INSERT INTO users (u, password_hash, n, r, active, created_at) VALUES (?, ?, ?, ?, 1, ?)'
-      )
-      .run(username, passwordHash, name, 'super_admin', Date.now());
-
-    const pinHash = staffPin ? hashSecret(staffPin) : null;
-    const reqPin = staffPin ? 1 : 0;
-    sqlDb
-      .prepare(
-        `UPDATE settings SET
-          admin_claimed = 1,
-          station_name = COALESCE(NULLIF(?, ''), station_name),
-          staff_pin_hash = COALESCE(?, staff_pin_hash),
-          require_staff_pin = ?
-        WHERE id = 1`
-      )
-      .run(stationName, pinHash, reqPin);
-
-    logAudit(username, 'super_admin', 'claim_super_admin', username, 'Station Super Admin account claimed');
-
+    clearRateLimit(rateKey);
     const superAdminUser = getUserByUsername(username)!;
     const token = signAuthToken(superAdminUser);
     return res.status(201).json({
@@ -1967,6 +2065,7 @@ async function startServer() {
     });
   } else {
     process.env.DISABLE_HMR = 'true';
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,

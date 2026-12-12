@@ -282,14 +282,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {settings.hasEnvAdminPasscode && (
               <div>
                 <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
-                  Server Admin Passcode
+                  Owner Setup Code
                 </label>
                 <PasswordInput
                   required
                   value={ownerEnvPasscode}
                   onChange={(e) => setOwnerEnvPasscode(e.target.value)}
-                  placeholder="Matches PUREDROP_ADMIN_PASSCODE"
-                  toggleLabel="admin passcode"
+                  placeholder="Enter your Owner Setup Code"
+                  toggleLabel="owner setup code"
                   wrapperClassName="mt-1"
                   className="w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
                 />

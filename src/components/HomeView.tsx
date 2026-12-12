@@ -58,26 +58,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="space-y-12">
-      {/* First-Run Owner Setup Banner if Admin not yet claimed */}
-      {!settings.adminClaimed && !user && (
-        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#BAE0FF] bg-[#EDF6FF] p-4 sm:flex-row sm:items-center dark:border-[#1E4F8A] dark:bg-[#0D2A4D]">
-          <div>
-            <p className="text-sm font-bold text-[#071A33] dark:text-white">
-              Station Owner Setup Available
-            </p>
-            <p className="text-xs text-[#355378] dark:text-[#B8D7F5]">
-              Claim your private Super Admin account, set your Staff Station PIN, and configure your GCash payout details.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenAuth(1, 'team')}
-            className="min-h-[40px] shrink-0 whitespace-nowrap rounded-xl bg-[#071A33] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F315C] dark:bg-[#0066E6] dark:hover:bg-[#0052BA]"
-          >
-            Claim Super Admin Setup
-          </button>
-        </div>
-      )}
 
       {/* Hero Section */}
       <section className="grid items-stretch gap-8 lg:grid-cols-12">
