@@ -3,7 +3,8 @@ import { KeyRound, ShieldCheck, X } from 'lucide-react';
 import { PasswordInput } from './PasswordInput';
 import type { Gallon, PublicAppSettings, User } from '../types';
 
-export type AuthModalMode = 'customer' | 'team';
+export type AuthModalMode = 'customer' | 'admin' | 'staff' | 'rider' | 'team';
+type SignInPortal = 'customer' | 'admin' | 'staff' | 'rider';
 
 interface AuthModalProps {
   open: boolean;
@@ -20,6 +21,36 @@ interface AuthModalProps {
   }) => void;
 }
 
+const PORTAL_META: Record<
+  SignInPortal,
+  { label: string; title: string; subtitle: string; placeholder: string }
+> = {
+  customer: {
+    label: 'Customer',
+    title: 'Customer Sign In',
+    subtitle: 'Order purified water refills, link gallon QR codes, and pay with GCash.',
+    placeholder: 'e.g. maria.s',
+  },
+  admin: {
+    label: 'Admin',
+    title: 'Admin Sign In',
+    subtitle: 'Sign in as Admin or Super Admin to manage pricing, products, QR stickers, and accounts.',
+    placeholder: 'Admin or Super Admin username',
+  },
+  staff: {
+    label: 'Staff',
+    title: 'Staff Sign In',
+    subtitle: 'Sign in as Station Staff to prepare refill orders and verify GCash transfers.',
+    placeholder: 'Staff username',
+  },
+  rider: {
+    label: 'Rider',
+    title: 'Rider Sign In',
+    subtitle: 'Sign in as Delivery Rider to view addresses, advance deliveries, and confirm payments.',
+    placeholder: 'Rider username (e.g. rider1)',
+  },
+};
+
 export const AuthModal: React.FC<AuthModalProps> = ({
   open,
   initialTab,
@@ -29,12 +60,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const resolveInitialPortal = (mode: AuthModalMode): SignInPortal =>
+    mode === 'team' ? 'admin' : mode;
+
   const [setupView, setSetupView] = useState<boolean>(
     initialMode === 'team' && !settings.adminClaimed
   );
+  const [portal, setPortal] = useState<SignInPortal>(resolveInitialPortal(initialMode));
   const [tab, setTab] = useState<1 | 2>(initialTab);
 
-  // Unified Sign In (Customer, Staff, Admin & Super Admin)
+  // Role-Aware Sign In (Customer, Admin/Super Admin, Staff, Rider)
   const [lu, setLu] = useState('');
   const [lp, setLp] = useState('');
   const [lpin, setLpin] = useState('');
@@ -62,7 +97,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
-    setTab(initialTab);
+    const nextPortal = resolveInitialPortal(initialMode);
+    setPortal(nextPortal);
+    setTab(nextPortal === 'customer' ? initialTab : 1);
     setSetupView(initialMode === 'team' && !settings.adminClaimed);
     setRequiresPin(false);
     setLpin('');
@@ -96,6 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           username: lu.trim(),
           password: lp,
           stationPin: lpin.trim(),
+          portal,
         }),
       });
       const data = await safeParseJson(res);
@@ -171,6 +209,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }
 
+  const activeMeta = PORTAL_META[portal];
+  const showPinField =
+    ((portal === 'staff' || portal === 'rider') || requiresPin) &&
+    settings.requireStaffPin &&
+    settings.hasStaffPinConfigured;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#041021]/75 p-4 backdrop-blur-sm"
@@ -186,9 +230,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <h2 className="mt-0.5 font-display text-lg font-bold text-[#071A33] dark:text-white">
               {setupView && !settings.adminClaimed
                 ? 'Owner Setup — Claim Super Admin'
-                : tab === 1
-                  ? 'Sign In'
-                  : 'Create Customer Account'}
+                : tab === 2 && portal === 'customer'
+                  ? 'Create Customer Account'
+                  : activeMeta.title}
             </h2>
           </div>
 
@@ -206,7 +250,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           /* First-Run Owner Setup: Claim Super Admin Account */
           <form onSubmit={handleClaimAdmin} className="mt-4 space-y-3.5">
             <div className="rounded-xl border border-[#BAE0FF] bg-[#EDF6FF] p-3 text-xs leading-relaxed text-[#071A33] dark:border-[#1E4F8A] dark:bg-[#0D2A4D] dark:text-[#E2F1FF]">
-              Set up your private Super Admin credentials. Once claimed, this setup screen locks permanently and all accounts sign in from the unified Sign In page.
+              Set up your private Super Admin credentials. Once claimed, this setup screen locks permanently and all accounts sign in from the Sign In portals.
             </div>
 
             <div>
@@ -267,13 +311,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
-                Staff Station Access PIN (Recommended, 4+ chars)
+                Staff &amp; Rider Station PIN (Recommended, 4+ chars)
               </label>
               <PasswordInput
                 value={ownerStaffPin}
                 onChange={(e) => setOwnerStaffPin(e.target.value)}
-                placeholder="Required from riders/staff at login"
-                toggleLabel="Staff PIN"
+                placeholder="Required from staff/riders at login"
+                toggleLabel="Station PIN"
                 wrapperClassName="mt-1"
                 className="w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 font-mono text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
               />
@@ -323,44 +367,73 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </form>
         ) : (
           <div className="mt-4 space-y-4">
-            <p className="text-xs leading-relaxed text-[#4A6484] dark:text-[#93B4D9]">
-              {tab === 1
-                ? 'One sign in for Customer, Staff, Admin, and Super Admin accounts.'
-                : settings.welcomeMessage}
-            </p>
-
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EDF4FC] p-1 dark:bg-[#071A33]">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab(1);
-                  setError('');
-                }}
-                className={`min-h-[40px] rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  tab === 1
-                    ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
-                    : 'text-[#4A6484] dark:text-[#93B4D9]'
-                }`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab(2);
-                  setError('');
-                }}
-                className={`min-h-[40px] rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  tab === 2
-                    ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
-                    : 'text-[#4A6484] dark:text-[#93B4D9]'
-                }`}
-              >
-                Sign up
-              </button>
+            {/* Role / Portal Selector */}
+            <div
+              role="tablist"
+              aria-label="Select sign in role"
+              className="grid grid-cols-4 gap-1 rounded-xl bg-[#EDF4FC] p-1 dark:bg-[#071A33]"
+            >
+              {(['customer', 'admin', 'staff', 'rider'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={portal === p}
+                  onClick={() => {
+                    setPortal(p);
+                    setTab(1);
+                    setRequiresPin(false);
+                    setError('');
+                  }}
+                  className={`min-h-[38px] whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                    portal === p
+                      ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
+                      : 'text-[#4A6484] hover:text-[#071A33] dark:text-[#93B4D9] dark:hover:text-white'
+                  }`}
+                >
+                  {PORTAL_META[p].label}
+                </button>
+              ))}
             </div>
 
-            {tab === 1 ? (
+            <p className="text-xs leading-relaxed text-[#4A6484] dark:text-[#93B4D9]">
+              {tab === 2 && portal === 'customer' ? settings.welcomeMessage : activeMeta.subtitle}
+            </p>
+
+            {portal === 'customer' && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EDF4FC] p-1 dark:bg-[#071A33]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab(1);
+                    setError('');
+                  }}
+                  className={`min-h-[40px] whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+                    tab === 1
+                      ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
+                      : 'text-[#4A6484] dark:text-[#93B4D9]'
+                  }`}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab(2);
+                    setError('');
+                  }}
+                  className={`min-h-[40px] whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+                    tab === 2
+                      ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
+                      : 'text-[#4A6484] dark:text-[#93B4D9]'
+                  }`}
+                >
+                  Sign up
+                </button>
+              </div>
+            )}
+
+            {tab === 1 || portal !== 'customer' ? (
               <form onSubmit={handleUnifiedLogin} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
@@ -374,7 +447,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       if (requiresPin) setRequiresPin(false);
                     }}
                     autoComplete="username"
-                    placeholder="Customer, Staff, Admin, or Super Admin"
+                    placeholder={activeMeta.placeholder}
                     className="mt-1 w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2.5 text-sm text-[#071A33] outline-none focus:border-[#0066E6] focus:ring-2 focus:ring-[#0066E6]/20 dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
                   />
                 </div>
@@ -394,11 +467,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
 
-                {requiresPin && settings.requireStaffPin && settings.hasStaffPinConfigured && (
+                {showPinField && (
                   <div>
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0066E6] dark:text-[#38BDF8]">
                       <KeyRound className="h-3.5 w-3.5" />
-                      Staff Station Access PIN
+                      Station Access PIN ({portal === 'rider' ? 'Rider' : 'Staff'})
                     </label>
                     <PasswordInput
                       required
@@ -423,7 +496,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={loading}
                   className="min-h-[44px] w-full rounded-xl bg-[#0066E6] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0052BA] disabled:opacity-50"
                 >
-                  {loading ? 'Signing in...' : 'Sign in'}
+                  {loading ? 'Signing in...' : `Sign in as ${activeMeta.label}`}
                 </button>
               </form>
             ) : (

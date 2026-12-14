@@ -301,7 +301,7 @@ export default function App() {
     username: string;
     password: string;
     name: string;
-    role?: 'staff' | 'admin';
+    role?: 'staff' | 'rider' | 'admin';
   }) {
     const res = await fetch('/api/staff', {
       method: 'POST',
@@ -370,7 +370,7 @@ export default function App() {
     );
   }
 
-  async function handleChangeUserRole(username: string, role: 'admin' | 'staff') {
+  async function handleChangeUserRole(username: string, role: 'admin' | 'staff' | 'rider') {
     const res = await fetch(`/api/super-admin/users/${encodeURIComponent(username)}/role`, {
       method: 'PATCH',
       headers: authHeaders(),
@@ -384,7 +384,8 @@ export default function App() {
     }
     if (data.users) setUsers(data.users);
     if (data.auditLogs) setAuditLogs(data.auditLogs);
-    showNotice(`Updated ${username} role to ${role === 'admin' ? 'Admin' : 'Staff'}.`, 'info');
+    const label = role === 'admin' ? 'Admin' : role === 'rider' ? 'Rider' : 'Staff';
+    showNotice(`Updated ${username} role to ${label}.`, 'info');
   }
 
   async function handleUpdateProfile(payload: {

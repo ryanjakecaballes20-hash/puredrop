@@ -32,7 +32,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         ? 'Admin'
         : user?.r === 'staff'
           ? 'Staff'
-          : 'My Orders';
+          : user?.r === 'rider'
+            ? 'Rider'
+            : 'My Orders';
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#DCE8F5] bg-white/95 backdrop-blur-md dark:border-[#163459] dark:bg-[#071A33]/95">

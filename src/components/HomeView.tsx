@@ -9,13 +9,15 @@ import type {
   User,
 } from '../types';
 
+import type { AuthModalMode } from './AuthModal';
+
 interface HomeViewProps {
   user: User | null;
   settings: PublicAppSettings;
   products: ProductOption[];
   onGoScan: () => void;
   onGoDash: () => void;
-  onOpenAuth: (tab: 1 | 2, mode?: 'customer' | 'team') => void;
+  onOpenAuth: (tab: 1 | 2, mode?: AuthModalMode) => void;
   onQuickSelectProduct: (product: ProductOption) => void;
   onOpenLegal: (doc: 'privacy' | 'terms') => void;
 }
@@ -228,8 +230,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Role-Protected Operations
           </h3>
           <p className="mt-1.5 text-sm text-[#4A6484] dark:text-[#93B4D9]">
-            Dedicated Staff &amp; Admin login with station PIN verification keeps dispatch, pricing, and sales locked down.
+            Dedicated Admin, Staff, and Rider portals with station PIN verification keep dispatch, pricing, and deliveries locked down.
           </p>
+          {!user && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#E6EFF8] pt-3 text-xs font-semibold dark:border-[#183860]">
+              <button
+                type="button"
+                onClick={() => onOpenAuth(1, 'admin')}
+                className="whitespace-nowrap text-[#0066E6] hover:underline dark:text-[#38BDF8]"
+              >
+                Admin Sign In
+              </button>
+              <span aria-hidden="true" className="text-[#9AB4D0]">·</span>
+              <button
+                type="button"
+                onClick={() => onOpenAuth(1, 'staff')}
+                className="whitespace-nowrap text-[#0066E6] hover:underline dark:text-[#38BDF8]"
+              >
+                Staff Sign In
+              </button>
+              <span aria-hidden="true" className="text-[#9AB4D0]">·</span>
+              <button
+                type="button"
+                onClick={() => onOpenAuth(1, 'rider')}
+                className="whitespace-nowrap text-[#0066E6] hover:underline dark:text-[#38BDF8]"
+              >
+                Rider Sign In
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -253,19 +282,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {!user && (
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={() => onOpenAuth(1, 'customer')}
-              className="font-semibold text-[#0066E6] hover:underline dark:text-[#38BDF8]"
+              className="whitespace-nowrap font-semibold text-[#0066E6] hover:underline dark:text-[#38BDF8]"
             >
-              Sign In
+              Customer Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth(1, 'admin')}
+              className="whitespace-nowrap font-semibold hover:text-[#071A33] hover:underline dark:hover:text-white"
+            >
+              Admin Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth(1, 'staff')}
+              className="whitespace-nowrap font-semibold hover:text-[#071A33] hover:underline dark:hover:text-white"
+            >
+              Staff Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth(1, 'rider')}
+              className="whitespace-nowrap font-semibold hover:text-[#071A33] hover:underline dark:hover:text-white"
+            >
+              Rider Sign In
             </button>
             {!settings.adminClaimed && (
               <button
                 type="button"
                 onClick={() => onOpenAuth(1, 'team')}
-                className="font-semibold hover:text-[#071A33] dark:hover:text-white"
+                className="whitespace-nowrap font-semibold text-[#071A33] hover:underline dark:text-white"
               >
                 Owner Setup
               </button>

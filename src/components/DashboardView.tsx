@@ -61,12 +61,12 @@ interface DashboardViewProps {
     username: string;
     password: string;
     name: string;
-    role?: 'staff' | 'admin';
+    role?: 'staff' | 'rider' | 'admin';
   }) => Promise<void>;
   onToggleUserStatus: (username: string, active: boolean) => Promise<void>;
   onResetStaffPassword: (username: string, newPassword: string) => Promise<void>;
   onToggleAdminOps: (halted: boolean, reason?: string) => Promise<void>;
-  onChangeUserRole: (username: string, role: 'admin' | 'staff') => Promise<void>;
+  onChangeUserRole: (username: string, role: 'admin' | 'staff' | 'rider') => Promise<void>;
   onUpdateProfile: (payload: {
     name: string;
     phone?: string;
@@ -165,7 +165,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const [custTab, setCustTab] = useState<'orders' | 'account'>('orders');
   const [staffTab, setStaffTab] = useState<'queue' | 'account'>('queue');
-  const [staffFilter, setStaffFilter] = useState<'all' | 'active' | 'verify' | 'delivered'>('all');
+  const [staffFilter, setStaffFilter] = useState<'all' | 'active' | 'out' | 'verify' | 'delivered'>('all');
 
   const isSuperAdmin = user.r === 'super_admin';
   const isAdminHalted = user.r === 'admin' && settings.adminOpsHalted;
@@ -178,14 +178,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [haltReason, setHaltReason] = useState(settings.adminOpsHaltReason || '');
   const [haltBusy, setHaltBusy] = useState(false);
   const [haltMsg, setHaltMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [auditFilter, setAuditFilter] = useState<'all' | 'super_admin' | 'admin' | 'staff' | 'customer'>('all');
+  const [auditFilter, setAuditFilter] = useState<'all' | 'super_admin' | 'admin' | 'staff' | 'rider' | 'customer'>('all');
   const [opsError, setOpsError] = useState<string | null>(null);
 
   // Team creation state
   const [staffUser, setStaffUser] = useState('');
   const [staffPass, setStaffPass] = useState('');
   const [staffName, setStaffName] = useState('');
-  const [staffRole, setStaffRole] = useState<'staff' | 'admin'>('staff');
+  const [staffRole, setStaffRole] = useState<'staff' | 'rider' | 'admin'>('staff');
   const [staffMsg, setStaffMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [resetTarget, setResetTarget] = useState<string | null>(null);
   const [resetPwd, setResetPwd] = useState('');
@@ -759,18 +759,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }
 
   // =========================================================================
-  // STAFF PANEL
+  // STAFF & RIDER DISPATCH PANEL
   // =========================================================================
-  if (user.r === 'staff') {
+  if (user.r === 'staff' || user.r === 'rider') {
+    const isRider = user.r === 'rider';
     const awaitingVerifyCount = orders.filter(
       (o) => o.paymentStatus === 'awaiting_verification'
     ).length;
+    const outCount = orders.filter((o) => o.s === 2).length;
 
     const filtered = orders
       .slice()
       .reverse()
       .filter((o) => {
         if (staffFilter === 'active') return o.s < 3;
+        if (staffFilter === 'out') return o.s === 2;
         if (staffFilter === 'verify') return o.paymentStatus === 'awaiting_verification';
         if (staffFilter === 'delivered') return o.s === 3;
         return true;
@@ -781,10 +784,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-[#071A33] dark:text-white">
-              Staff Dispatch Panel
+              {isRider ? 'Rider Delivery Panel' : 'Staff Dispatch Panel'}
             </h1>
             <p className="mt-1 text-sm text-[#4A6484] dark:text-[#93B4D9]">
-              Advance delivery stages and verify incoming GCash transfers against your station GCash app.
+              {isRider
+                ? 'View customer delivery addresses, advance orders Out for delivery or Delivered, and confirm GCash payments.'
+                : 'Advance delivery stages and verify incoming GCash transfers against your station GCash app.'}
             </p>
           </div>
 
@@ -824,6 +829,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   { id: 'all', label: 'All' },
                   { id: 'active', label: 'Active' },
                   {
+                    id: 'out',
+                    label: outCount > 0 ? `Out for delivery (${outCount})` : 'Out for delivery',
+                  },
+                  {
                     id: 'verify',
                     label:
                       awaitingVerifyCount > 0
@@ -837,7 +846,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setStaffFilter(tab.id)}
-                  className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     staffFilter === tab.id
                       ? 'bg-white text-[#071A33] shadow-sm dark:bg-[#133258] dark:text-white'
                       : 'text-[#4A6484] dark:text-[#93B4D9]'
@@ -896,6 +905,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const adminAccounts = users.filter((u) => u.r === 'admin');
   const staffAccounts = users.filter((u) => u.r === 'staff');
+  const riderAccounts = users.filter((u) => u.r === 'rider');
   const customerAccounts = users.filter((u) => u.r === 'customer');
   const superAdminAccounts = users.filter((u) => u.r === 'super_admin');
   const claimedGallonsCount = gallons.filter((g) => Boolean(g.o)).length;
@@ -933,14 +943,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   async function handleCreateStaff(e: React.FormEvent) {
     e.preventDefault();
     setStaffMsg(null);
+    const chosenRole =
+      !isSuperAdmin && staffRole === 'admin' ? 'staff' : staffRole;
     try {
       await onAddStaff({
         username: staffUser.trim(),
         password: staffPass,
         name: staffName.trim(),
-        role: isSuperAdmin ? staffRole : 'staff',
+        role: chosenRole,
       });
-      const createdRoleLabel = isSuperAdmin && staffRole === 'admin' ? 'Admin' : 'Staff';
+      const createdRoleLabel =
+        chosenRole === 'admin' ? 'Admin' : chosenRole === 'rider' ? 'Rider' : 'Staff';
       setStaffUser('');
       setStaffPass('');
       setStaffName('');
@@ -1323,9 +1336,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#4A6484] dark:text-[#93B4D9]">Staff &amp; Customers</span>
+                  <span className="text-[#4A6484] dark:text-[#93B4D9]">Staff, Riders &amp; Customers</span>
                   <span className="font-mono font-bold text-[#071A33] dark:text-white">
-                    {staffAccounts.length} staff · {customerAccounts.length} customers
+                    {staffAccounts.length} staff · {riderAccounts.length} riders · {customerAccounts.length} customers
                   </span>
                 </div>
               </div>
@@ -1376,6 +1389,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       { id: 'super_admin', label: 'Super Admin' },
                       { id: 'admin', label: 'Admin' },
                       { id: 'staff', label: 'Staff' },
+                      { id: 'rider', label: 'Rider' },
                       { id: 'customer', label: 'Customer' },
                     ] as const
                   ).map((f) => (
@@ -1907,23 +1921,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="space-y-4 rounded-2xl border border-[#DCE8F5] bg-white p-6 lg:col-span-5 dark:border-[#1E4068] dark:bg-[#0B2240]"
           >
             <h2 className="font-display text-lg font-bold text-[#071A33] dark:text-white">
-              {isSuperAdmin ? 'Add Admin or Staff Account' : 'Add Delivery Staff'}
+              {isSuperAdmin ? 'Add Admin, Staff, or Rider' : 'Add Staff or Rider Account'}
             </h2>
-            {isSuperAdmin && (
-              <div>
-                <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
-                  Account Role
-                </label>
-                <select
-                  value={staffRole}
-                  onChange={(e) => setStaffRole(e.target.value === 'admin' ? 'admin' : 'staff')}
-                  className="mt-1 w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
-                >
-                  <option value="staff">Delivery Staff (6+ char password)</option>
-                  <option value="admin">Station Admin (8+ char password)</option>
-                </select>
-              </div>
-            )}
+            <div>
+              <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
+                Account Role
+              </label>
+              <select
+                value={staffRole}
+                disabled={isAdminHalted}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStaffRole(
+                    val === 'admin' && isSuperAdmin
+                      ? 'admin'
+                      : val === 'rider'
+                        ? 'rider'
+                        : 'staff'
+                  );
+                }}
+                className="mt-1 w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
+              >
+                <option value="staff">Station Staff (6+ char password)</option>
+                <option value="rider">Delivery Rider (6+ char password)</option>
+                {isSuperAdmin && <option value="admin">Station Admin (8+ char password)</option>}
+              </select>
+            </div>
             <div>
               <label className="block text-xs font-semibold text-[#4A6484] dark:text-[#93B4D9]">
                 Full Name
@@ -1933,7 +1956,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 disabled={isAdminHalted}
                 value={staffName}
                 onChange={(e) => setStaffName(e.target.value)}
-                placeholder={staffRole === 'admin' ? 'Manager Ana Reyes' : 'Rider Marco'}
+                placeholder={
+                  staffRole === 'admin'
+                    ? 'Manager Ana Reyes'
+                    : staffRole === 'rider'
+                      ? 'Rider Marco Santos'
+                      : 'Staff Carlo Cruz'
+                }
                 className="mt-1 w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
               />
             </div>
@@ -1947,7 +1976,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 disabled={isAdminHalted}
                 value={staffUser}
                 onChange={(e) => setStaffUser(e.target.value)}
-                placeholder={staffRole === 'admin' ? 'ana.admin' : 'marco.rider'}
+                placeholder={
+                  staffRole === 'admin'
+                    ? 'ana.admin'
+                    : staffRole === 'rider'
+                      ? 'rider1'
+                      : 'carlo.staff'
+                }
                 className="mt-1 w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
               />
             </div>
@@ -1961,7 +1996,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 disabled={isAdminHalted}
                 value={staffPass}
                 onChange={(e) => setStaffPass(e.target.value)}
-                placeholder={staffRole === 'admin' ? 'Private admin password' : 'Private staff password'}
+                placeholder={
+                  staffRole === 'admin'
+                    ? 'Private admin password'
+                    : staffRole === 'rider'
+                      ? 'Private rider password'
+                      : 'Private staff password'
+                }
                 wrapperClassName="mt-1"
                 className="w-full rounded-xl border border-[#CBDDF0] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#071A33] outline-none focus:border-[#0066E6] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
               />
@@ -1984,7 +2025,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               disabled={isAdminHalted}
               className="min-h-[44px] w-full rounded-xl bg-[#0066E6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0052BA] disabled:opacity-50"
             >
-              {isSuperAdmin && staffRole === 'admin' ? 'Create Admin Account' : 'Add Staff Account'}
+              {isSuperAdmin && staffRole === 'admin'
+                ? 'Create Admin Account'
+                : staffRole === 'rider'
+                  ? 'Add Rider Account'
+                  : 'Add Staff Account'}
             </button>
           </form>
 
@@ -2026,7 +2071,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ? 'Admin'
                               : u.r === 'staff'
                                 ? 'Staff'
-                                : 'Customer'}
+                                : u.r === 'rider'
+                                  ? 'Rider'
+                                  : 'Customer'}
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <span
@@ -2042,18 +2089,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <td className="px-4 py-3 text-right">
                           {canManageRow ? (
                             <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                              {isSuperAdmin && (u.r === 'staff' || u.r === 'admin') && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void runSafeAction(() =>
-                                      onChangeUserRole(u.u, u.r === 'admin' ? 'staff' : 'admin')
-                                    )
-                                  }
-                                  className="rounded-lg border border-[#DCE8F5] px-2.5 py-1 text-xs font-semibold text-[#071A33] hover:bg-[#EDF5FF] dark:border-[#1E4068] dark:text-white dark:hover:bg-[#133258]"
+                              {isSuperAdmin && (u.r === 'staff' || u.r === 'rider' || u.r === 'admin') && (
+                                <select
+                                  aria-label={`Change role for ${u.u}`}
+                                  value={u.r}
+                                  onChange={(e) => {
+                                    const next = e.target.value as 'admin' | 'staff' | 'rider';
+                                    if (next !== u.r) {
+                                      void runSafeAction(() => onChangeUserRole(u.u, next));
+                                    }
+                                  }}
+                                  className="rounded-lg border border-[#DCE8F5] bg-white px-2 py-1 text-xs font-semibold text-[#071A33] outline-none hover:bg-[#EDF5FF] dark:border-[#1E4068] dark:bg-[#071A33] dark:text-white"
                                 >
-                                  {u.r === 'admin' ? 'Make Staff' : 'Make Admin'}
-                                </button>
+                                  <option value="staff">Staff</option>
+                                  <option value="rider">Rider</option>
+                                  <option value="admin">Admin</option>
+                                </select>
                               )}
                               <button
                                 type="button"

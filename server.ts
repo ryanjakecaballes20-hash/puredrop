@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
@@ -48,7 +49,7 @@ sqlDb.exec(`
     u TEXT PRIMARY KEY,
     password_hash TEXT NOT NULL,
     n TEXT NOT NULL,
-    r TEXT NOT NULL CHECK (r IN ('super_admin', 'admin', 'staff', 'customer')),
+    r TEXT NOT NULL CHECK (r IN ('super_admin', 'admin', 'staff', 'rider', 'customer')),
     ph TEXT,
     a TEXT,
     active INTEGER NOT NULL DEFAULT 1,
@@ -150,11 +151,14 @@ sqlDb.exec(`
   );
 `);
 
-// Safe migration for existing databases created prior to super_admin support
+// Safe migration for existing databases created prior to super_admin / rider role support
 const usersSchemaRow = sqlDb
   .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'")
   .get() as { sql?: string } | undefined;
-if (usersSchemaRow?.sql && !usersSchemaRow.sql.includes("'super_admin'")) {
+if (
+  usersSchemaRow?.sql &&
+  (!usersSchemaRow.sql.includes("'super_admin'") || !usersSchemaRow.sql.includes("'rider'"))
+) {
   sqlDb.exec('PRAGMA foreign_keys = OFF;');
   try {
     sqlDb.exec(`
@@ -163,7 +167,7 @@ if (usersSchemaRow?.sql && !usersSchemaRow.sql.includes("'super_admin'")) {
         u TEXT PRIMARY KEY,
         password_hash TEXT NOT NULL,
         n TEXT NOT NULL,
-        r TEXT NOT NULL CHECK (r IN ('super_admin', 'admin', 'staff', 'customer')),
+        r TEXT NOT NULL CHECK (r IN ('super_admin', 'admin', 'staff', 'rider', 'customer')),
         ph TEXT,
         a TEXT,
         active INTEGER NOT NULL DEFAULT 1,
@@ -679,7 +683,7 @@ function getScopedBootstrapForUser(user: StoredUser) {
     };
   }
 
-  if (user.r === 'staff') {
+  if (user.r === 'staff' || user.r === 'rider') {
     const gallons = sqlDb.prepare('SELECT c, o FROM gallons ORDER BY c ASC').all() as unknown as Gallon[];
     const orders = sqlDb.prepare('SELECT * FROM orders ORDER BY t ASC').all().map(mapOrderRow);
     return {
@@ -1047,6 +1051,14 @@ async function startServer() {
     const username = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
     const stationPin = String(req.body?.stationPin || '').trim();
+    const portalRaw = String(req.body?.portal || '').trim().toLowerCase();
+    const portal =
+      portalRaw === 'customer' ||
+      portalRaw === 'admin' ||
+      portalRaw === 'staff' ||
+      portalRaw === 'rider'
+        ? portalRaw
+        : null;
     const rateKey = `login:${req.ip}:${username.toLowerCase()}`;
 
     const limit = checkRateLimit(rateKey);
@@ -1065,11 +1077,39 @@ async function startServer() {
       return res.status(401).json({ error: 'This account is currently disabled.' });
     }
 
+    if (portal) {
+      const portalMatches =
+        (portal === 'customer' && user.r === 'customer') ||
+        (portal === 'admin' && (user.r === 'admin' || user.r === 'super_admin')) ||
+        (portal === 'staff' && user.r === 'staff') ||
+        (portal === 'rider' && user.r === 'rider');
+
+      if (!portalMatches) {
+        const expectedPortal =
+          user.r === 'super_admin' || user.r === 'admin'
+            ? 'Admin'
+            : user.r === 'staff'
+              ? 'Staff'
+              : user.r === 'rider'
+                ? 'Rider'
+                : 'Customer';
+        return res.status(401).json({
+          error: `This account is registered as ${expectedPortal}. Select the ${expectedPortal} tab above to sign in.`,
+        });
+      }
+    }
+
     const settingsRow = getSettingsRow();
-    if (user.r === 'staff' && settingsRow.require_staff_pin === 1 && settingsRow.staff_pin_hash) {
+    if (
+      (user.r === 'staff' || user.r === 'rider') &&
+      settingsRow.require_staff_pin === 1 &&
+      settingsRow.staff_pin_hash
+    ) {
       if (!stationPin) {
         return res.status(401).json({
-          error: 'Enter your Staff Station Access PIN to complete sign in.',
+          error: `Enter the Station Access PIN to complete ${
+            user.r === 'rider' ? 'Rider' : 'Staff'
+          } sign in.`,
           requiresPin: true,
         });
       }
@@ -1077,7 +1117,7 @@ async function startServer() {
       if (!pinOk) {
         recordFailedAttempt(rateKey);
         return res.status(401).json({
-          error: 'Invalid Station Access PIN for staff login.',
+          error: `Invalid Station Access PIN for ${user.r === 'rider' ? 'rider' : 'staff'} login.`,
           requiresPin: true,
         });
       }
@@ -1241,14 +1281,18 @@ async function startServer() {
 
   app.patch('/api/super-admin/users/:username/role', requireAuth, requireRole('super_admin'), (req: AuthenticatedRequest, res) => {
     const targetUsername = String(req.params.username || '');
-    const nextRole = req.body?.role === 'admin' ? 'admin' : req.body?.role === 'staff' ? 'staff' : null;
+    const rawRole = String(req.body?.role || '');
+    const nextRole =
+      rawRole === 'admin' || rawRole === 'staff' || rawRole === 'rider' ? rawRole : null;
     if (!nextRole) {
-      return res.status(400).json({ error: 'Role must be admin or staff.' });
+      return res.status(400).json({ error: 'Role must be admin, staff, or rider.' });
     }
     const target = getUserByUsername(targetUsername);
     if (!target) return res.status(404).json({ error: 'Account not found.' });
     if (target.r === 'super_admin' || target.r === 'customer') {
-      return res.status(422).json({ error: 'Only staff and admin accounts can be switched between staff and admin.' });
+      return res.status(422).json({
+        error: 'Only admin, staff, and rider accounts can be switched between team roles.',
+      });
     }
     sqlDb.prepare('UPDATE users SET r = ? WHERE u = ?').run(nextRole, target.u);
     logAudit(req.authUser!.u, 'super_admin', 'change_role', target.u, `${target.r} -> ${nextRole}`);
@@ -1450,7 +1494,9 @@ async function startServer() {
     const u = String(req.body?.username || '').trim();
     const p = String(req.body?.password || '');
     const n = String(req.body?.name || '').trim();
-    const requestedRole = req.body?.role === 'admin' ? 'admin' : 'staff';
+    const rawRole = String(req.body?.role || 'staff');
+    const requestedRole =
+      rawRole === 'admin' ? 'admin' : rawRole === 'rider' ? 'rider' : 'staff';
 
     if (requestedRole === 'admin' && req.authUser!.r !== 'super_admin') {
       return res.status(422).json({ error: 'Only Super Admin can create Admin accounts.' });
@@ -1662,7 +1708,7 @@ async function startServer() {
     return res.status(201).json({ order, orders: scoped.orders });
   });
 
-  app.post('/api/orders/:id/advance', requireAuth, requireRole('staff', 'admin', 'super_admin'), requireAdminOpsActive, (req: AuthenticatedRequest, res) => {
+  app.post('/api/orders/:id/advance', requireAuth, requireRole('rider', 'staff', 'admin', 'super_admin'), requireAdminOpsActive, (req: AuthenticatedRequest, res) => {
     const row = sqlDb.prepare('SELECT * FROM orders WHERE id = ?').get(String(req.params.id || ''));
     if (!row) return res.status(404).json({ error: 'Order not found.' });
     const order = mapOrderRow(row);
@@ -2004,7 +2050,7 @@ async function startServer() {
   });
 
   // 3. Staff / Admin / Super Admin confirms or rejects Direct GCash Reference against their real GCash app
-  app.post('/api/orders/:id/verify-gcash', requireAuth, requireRole('staff', 'admin', 'super_admin'), requireAdminOpsActive, (req: AuthenticatedRequest, res) => {
+  app.post('/api/orders/:id/verify-gcash', requireAuth, requireRole('rider', 'staff', 'admin', 'super_admin'), requireAdminOpsActive, (req: AuthenticatedRequest, res) => {
     const orderId = String(req.params.id || '');
     const decision = req.body?.decision === 'reject' ? 'reject' : 'approve';
     const row = sqlDb.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);

@@ -23,7 +23,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         ? 'Admin'
         : user?.r === 'staff'
           ? 'Staff'
-          : 'Orders';
+          : user?.r === 'rider'
+            ? 'Rider'
+            : 'Orders';
 
   return (
     <nav
